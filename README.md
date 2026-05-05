@@ -1,59 +1,54 @@
 # Customer Data Pipeline
 
-A 3-service Docker data pipeline: **Flask Mock Server → FastAPI Ingestion → PostgreSQL**.
-
-## Architecture
+A simple data pipeline built with 3 Docker services. Flask serves mock customer data, FastAPI ingests it into PostgreSQL.
 
 ```
 Flask (port 5000) → FastAPI (port 8000) → PostgreSQL (port 5432)
 ```
-
-| Service          | Technology | Port |
-|------------------|------------|------|
-| Mock Server      | Flask      | 5000 |
-| Pipeline Service | FastAPI    | 8000 |
-| Database         | PostgreSQL | 5432 |
 
 ## Prerequisites
 
 - Docker Desktop (running)
 - Docker Compose v2+
 
-## Quick Start
+## Getting Started
 
 ```bash
-# Clone / enter the project directory
-cd project-root
-
 # Build and start all services
-docker-compose up -d --build
+docker compose up --build
 
 # Verify all services are running
-docker-compose ps
+docker compose ps
 ```
 
-## API Reference
+## Services
 
-### Flask Mock Server (port 5000)
+| Service | Technology | Port |
+|---|---|---|
+| Mock Server | Flask | 5000 |
+| Pipeline Service | FastAPI | 8000 |
+| Database | PostgreSQL | 5432 |
 
-| Endpoint                    | Method | Description            |
-|-----------------------------|--------|------------------------|
-| `/api/health`               | GET    | Health check           |
-| `/api/customers`            | GET    | Paginated customer list |
-| `/api/customers/{id}`       | GET    | Single customer        |
+## API Endpoints
 
-**Query params for list:** `page` (default 1), `limit` (default 10)
+**Flask Mock Server**
 
-### FastAPI Pipeline Service (port 8000)
+| Endpoint | Method | Description |
+|---|---|---|
+| `/api/health` | GET | Health check |
+| `/api/customers` | GET | Paginated customer list |
+| `/api/customers/{id}` | GET | Single customer |
 
-| Endpoint                    | Method | Description                    |
-|-----------------------------|--------|--------------------------------|
-| `/api/health`               | GET    | Health check                   |
-| `/api/ingest`               | POST   | Ingest all Flask data into DB  |
-| `/api/customers`            | GET    | Paginated results from DB      |
-| `/api/customers/{id}`       | GET    | Single customer from DB        |
+**FastAPI Pipeline Service**
 
-Interactive docs available at: `http://localhost:8000/docs`
+| Endpoint | Method | Description |
+|---|---|---|
+| `/api/health` | GET | Health check |
+| `/api/ingest` | POST | Pull data from Flask and load into PostgreSQL |
+| `/api/customers` | GET | Paginated customers from database |
+| `/api/customers/{id}` | GET | Single customer from database |
+
+FastAPI interactive docs: `http://localhost:8000/docs`
 
 ## Testing
 
@@ -62,55 +57,45 @@ Interactive docs available at: `http://localhost:8000/docs`
 curl http://localhost:5000/api/health
 curl http://localhost:8000/api/health
 
-# Flask: get first 5 customers
+# Get customers from Flask
 curl "http://localhost:5000/api/customers?page=1&limit=5"
 
-# Flask: get single customer
-curl http://localhost:5000/api/customers/CUST-001
-
-# Ingest all data from Flask → PostgreSQL
+# Run the ingestion pipeline
 curl -X POST http://localhost:8000/api/ingest
 
-# FastAPI: paginated customers from DB
+# Query the database
 curl "http://localhost:8000/api/customers?page=1&limit=5"
-
-# FastAPI: single customer from DB
 curl http://localhost:8000/api/customers/CUST-001
 ```
 
 ## Project Structure
 
 ```
-project-root/
 ├── docker-compose.yml
-├── README.md
 ├── mock-server/
-│   ├── app.py               # Flask application
-│   ├── data/
-│   │   └── customers.json   # 22 customer records
+│   ├── app.py
+│   ├── data/customers.json
 │   ├── Dockerfile
 │   └── requirements.txt
 └── pipeline-service/
-    ├── main.py              # FastAPI application
-    ├── database.py          # SQLAlchemy engine + session
-    ├── models/
-    │   └── customer.py      # Customer ORM model
-    ├── services/
-    │   └── ingestion.py     # Fetch + upsert pipeline logic
+    ├── main.py
+    ├── database.py
+    ├── models/customer.py
+    ├── services/ingestion.py
     ├── Dockerfile
     └── requirements.txt
 ```
 
-## Design Decisions
+## Notes
 
-- **Healthchecks with `depends_on` conditions** ensure services start in the correct order (PostgreSQL → Flask → FastAPI).
-- **Upsert logic** uses PostgreSQL's `ON CONFLICT DO UPDATE` via SQLAlchemy's `insert().on_conflict_do_update()`, so re-running `/api/ingest` is idempotent.
-- **Auto-pagination** in the ingestion service fetches all pages from Flask regardless of dataset size.
-- **Named volume** (`postgres_data`) persists database state across container restarts.
+- Services start in order using Docker healthchecks — postgres first, then Flask, then FastAPI
+- `/api/ingest` is idempotent, running it multiple times won't create duplicate records
+- The ingestion service handles pagination automatically so it works regardless of dataset size
+- PostgreSQL data persists across restarts via a named volume
 
-## Stopping Services
+## Stopping
 
 ```bash
-docker-compose down          # stop and remove containers
-docker-compose down -v       # also remove the postgres volume
+docker compose down        # stop containers
+docker compose down -v     # stop and wipe the database
 ```

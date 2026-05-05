@@ -7,7 +7,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from models.customer import Customer
 
-FLASK_BASE_URL = os.getenv("FLASK_BASE_URL", "http://mock-server:5001")
+FLASK_BASE_URL = os.getenv("FLASK_BASE_URL", "http://mock-server:5000")
 
 
 def fetch_all_customers() -> list[dict]:
